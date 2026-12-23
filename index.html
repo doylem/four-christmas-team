@@ -307,10 +307,17 @@ const bm={};function bitMat(c){return bm[c]||(bm[c]=new T.MeshBasicMaterial({col
 
 /* ---------- sound: tiny synth plus a The Great Filter by matterlive (music.mp3) ---------- */
 const MUSIC=.3, SFX=.95; // volumes: music sits under the effects
-let ac,out,mus,sound=0,duckT=0;const song=new Audio('music.mp3');song.loop=true;song.preload='auto';
-const playSong=()=>{if(sound==0&&playing&&!document.hidden)song.play().catch(()=>{});else song.pause()};
-function initAudio(){try{if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createGain();out.gain.value=sound==2?0:SFX;out.connect(ac.destination);mus=ac.createGain();mus.gain.value=MUSIC;ac.createMediaElementSource(song).connect(mus).connect(ac.destination)}ac.resume();playSong()}catch(e){}}
-document.addEventListener('visibilitychange',()=>{playSong();if(!document.hidden)ac?.resume()});
+let ac,out,mus,sound=0,duckT=0;
+// the whole song is decoded up front and played through the same audio graph as the effects (Safari can go silent with an <audio> tag here)
+const song={file:fetch('music.mp3').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null),buf:null,src:null,at:0,t0:0,tag:null};
+async function loadSong(){let d=null;try{d=await song.file;if(!d)throw 0;song.buf=await new Promise((ok,no)=>{const q=ac.decodeAudioData(d,ok,no);q?.catch?.(no)})}catch(e){const a=song.tag=new Audio('music.mp3');a.loop=true;a.volume=MUSIC}song.file=null;playSong()}
+function playSong(){const on=sound==0&&playing;if(song.tag){if(on&&!document.hidden)song.tag.play().catch(()=>{});else song.tag.pause();return}if(!ac||!song.buf)return;
+  if(on&&!song.src){const q=song.src=ac.createBufferSource();q.buffer=song.buf;q.loop=true;q.connect(mus);song.t0=ac.currentTime;q.start(0,song.at)}
+  else if(!on&&song.src){song.at=(song.at+ac.currentTime-song.t0)%song.buf.duration;song.src.stop();song.src.disconnect();song.src=null}}
+function initAudio(){try{if(!ac){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){} // plays even with the iPad's silent switch on
+    ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createGain();out.gain.value=sound==2?0:SFX;out.connect(ac.destination);mus=ac.createGain();mus.gain.value=MUSIC;mus.connect(ac.destination);loadSong()}if(ac.state!='running')ac.resume();playSong()}catch(e){}}
+for(const k of['pointerup','touchend','keydown'])addEventListener(k,()=>{if(ac&&playing&&!document.hidden&&ac.state!='running')ac.resume().catch(()=>{});if(song.tag)playSong()},true);
+document.addEventListener('visibilitychange',()=>{if(ac)(document.hidden?ac.suspend():ac.resume()).catch(()=>{});playSong()});
 // the music dips for a moment under the big sound effects
 function duck(){if(!mus||ac.currentTime<duckT)return;const t=ac.currentTime,g=mus.gain;duckT=t+.12;g.cancelScheduledValues(t);g.setTargetAtTime(MUSIC*.55,t,.015);g.setTargetAtTime(MUSIC,t+.16,.18)}
 function tone(f,d,type='square',v=.15,to=0,at=0){if(!ac)return;if(v>=.2&&type!='triangle')duck();const t=at||ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(out);o.start(t);o.stop(t+d+.02)}
@@ -359,9 +366,9 @@ function view(){third=!third;$('view2').textContent=third?'Close view':'Far view
 function spawn(){me.x=rnd(-3,3);me.y=0;me.z=20+rnd(-1.5,1.5);me.vx=me.vy=me.vz=0;me.yaw=0;me.pitch=third?-.1:.05}
 /* ---------- controls ---------- */
 const keys={};let touchy=matchMedia('(pointer:coarse)').matches||(navigator.maxTouchPoints>1&&/Mac|iPad|iPhone/.test(navigator.userAgent));addEventListener('pointerdown',e=>{if(e.pointerType=='touch')touchy=true},true);let stick={x:0,y:0},stickId=null,lookId=null,lx=0,ly=0,moved=0,fire=false,locked=false;
-$('how').innerHTML=touchy?'<span>Left thumb: move. Right thumb: look around.</span><span>Tap a treat at the bottom to eat it. Tap a pet box to open it.</span><span>Jump twice for a double jump. Tap Walk to hop off your board for parkour.</span>':'<span>WASD or arrows: move. Mouse: look. Click: splat.</span><span>Space: jump (twice for a double jump). Shift: on or off your skateboard. V: change view.</span><span>1 to 5: use your goodies. Click a pet box to open it.</span>';
+$('how').innerHTML=touchy?'<span>Left thumb: move. Right thumb: look around.</span><span>Tap a treat at the bottom to eat it. Tap a pet box to open it.</span><span>Jump twice for a double jump. Tap Walk to hop off your board for parkour.</span>':'<span>WASD or arrows: move. Mouse: look. Click: splat.</span><span>Space: jump (twice for a double jump). Shift: on or off your skateboard. V: change view. M: sound.</span><span>1 to 5: use your goodies. Click a pet box to open it.</span>';
 const typing=e=>e.target.tagName=='INPUT';
-addEventListener('keydown',e=>{if(typing(e)||!playing)return;if(/^(Arrow|Space|Tab)/.test(e.code)&&!over)e.preventDefault();if(e.repeat)return;keys[e.code]=1;if(e.code=='Space')buf=.15;if(/^Shift/.test(e.code))skate();if(/^Digit[1-5]$/.test(e.code))pick(+e.code[5]-1);if(e.code=='KeyV')view();if(e.code=='KeyF')fire=true});
+addEventListener('keydown',e=>{if(typing(e)||!playing)return;if(/^(Arrow|Space|Tab)/.test(e.code)&&!over)e.preventDefault();if(e.repeat)return;keys[e.code]=1;if(e.code=='Space')buf=.15;if(/^Shift/.test(e.code))skate();if(/^Digit[1-5]$/.test(e.code))pick(+e.code[5]-1);if(e.code=='KeyV')view();if(e.code=='KeyM')$('mute').click();if(e.code=='KeyF')fire=true});
 addEventListener('keyup',e=>{keys[e.code]=0;if(e.code=='KeyF')fire=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0;fire=false});
 function skate(){if(over||me.out)return;me.board=!me.board;sfx.tick()}
