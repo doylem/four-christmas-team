@@ -341,7 +341,7 @@ const orn=[];function ornament(i){const g=new T.Group(),c=['#d3202f','#ffcf3f','
   part(g,cyl,mat('#ffcf3f'),0,.85,0,.16,.22,.16);const tier=[3,2,4,1,5,0][i%6],turn=Math.floor(i/6),r=(6.4-tier*1.02)*.93,a=Math.PI/2+(turn%2?-1:1)*Math.ceil(turn/2)*.7+tier*.35-1;g.position.set(Math.cos(a)*r,2.7+tier*2.3,-6+Math.sin(a)*r);g.pop=0;scene.add(g);return g}
 const wht1=mat('#fff');
 function setWorld(w){if(w!==world)layWorld(w);beams.forEach((b,i)=>b.l.text(W.names[i]));goals.forEach((g,i)=>{g.position.x=goalAt[i][0];g.position.z=goalAt[i][2]});RINGS.forEach(r=>{r.m.position.set(r.x,r.y,r.z);r.m.rotation.y=-r.a});startL.position.set(RINGS[0].x,4.4,RINGS[0].z);
-  scene.background.set(W.sky);scene.fog.color.set(W.fog[0]);scene.fog.near=W.fog[1];scene.fog.far=W.fog[2];hemi.color.set(W.light[0]);hemi.groundColor.set(W.light[1]);snow.material.color.set(W.flake[0]);snow.material.size=W.flake[1]}
+  scene.background.set(W.sky);scene.fog.color.set(W.fog[0]);scene.fog.near=W.fog[1];scene.fog.far=W.fog[2];hemi.color.set(W.light[0]);hemi.groundColor.set(W.light[1]);snow.material.color.set(W.flake[0]);snow.material.size=W.flake[1];playSong()}
 const ovenL=label('Kitchen',"#ffcf3f",8);ovenL.position.set(0,7.2,7);scene.add(ovenL);
 const kg=new T.Group();scene.add(kg);{const add=(t,x,y,z,w)=>{const l=label(t,'#fff',w);l.position.set(x,KY+y,z);kg.add(l)};add('Team mixing bowl',0,2.9,-.4,3);add('Oven',0,3.3,-4.3,2.4);add('Back outside',0,3.2,5.6,3)}
 const recipe=INGS.map((g,i)=>{const s=sprite(picTex(g[0]),1.05);s.position.set(-6.6,KY+(i<3?3.45:2.25),3.3-(i%3)*1.5);kg.add(s);return s});
@@ -397,17 +397,27 @@ const SN=700,snow=new T.Points(new T.BufferGeometry(),new T.PointsMaterial({colo
 const bits=[],bitG=new T.BoxGeometry(.16,.16,.16);function burst(x,y,z,cols,n=14,v=5){for(let i=0;i<n&&bits.length<220;i++){const m=new T.Mesh(bitG,bitMat(cols[i%cols.length]));m.position.set(x,y,z);scene.add(m);bits.push({m,x:rnd(-v,v),y:rnd(1,v*1.4),z:rnd(-v,v),t:rnd(.5,1.2)})}}
 const bm={};function bitMat(c){return bm[c]||(bm[c]=new T.MeshBasicMaterial({color:c}))}
 
-/* ---------- sound: tiny synth effects, and The Great Filter by matterlive (music.mp3) ---------- */
+/* ---------- sound: tiny synth effects, and music by matterlive ---------- */
 const MUSIC=.3, SFX=.95; // volumes: music sits under the effects
 let ac,out,mus,sound=0,duckT=0;
-// the whole song is decoded up front and played through the same audio graph as the effects (Safari can go silent with an <audio> tag here)
-const song={file:fetch('music.mp3').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null),buf:null,src:null,at:0,t0:0,tag:null};
-async function loadSong(){let d=null;try{d=await song.file;if(!d)throw 0;song.buf=await new Promise((ok,no)=>{const q=ac.decodeAudioData(d,ok,no);q?.catch?.(no)})}catch(e){const a=song.tag=new Audio('music.mp3');a.loop=true;a.volume=MUSIC}song.file=null;playSong()}
-function playSong(){const on=sound==0&&playing;if(song.tag){if(on&&!document.hidden)song.tag.play().catch(()=>{});else song.tag.pause();return}if(!ac||!song.buf)return;
-  if(on&&!song.src){const q=song.src=ac.createBufferSource();q.buffer=song.buf;q.loop=true;q.connect(mus);song.t0=ac.currentTime;q.start(0,song.at)}
-  else if(!on&&song.src){song.at=(song.at+ac.currentTime-song.t0)%song.buf.duration;song.src.stop();song.src.disconnect();song.src=null}}
+// one track per world, then the finale. The number evens out their loudness
+const TRACKS=[['yuletide-wins',1.03],['the-great-filter',.92],['ascension-of-the-void',.92],['ascension-of-the-void-v2',.98],['the-great-filter-v2',.93],['game-win',1.05]];
+// each song is decoded whole and played through the same audio graph as the effects (Safari can go silent with an <audio> tag here).
+// only the current one stays decoded; the next one is downloaded early so the change is quick
+const song={i:-1,buf:null,src:null,g:null,at:0,t0:0,tag:null,busy:-1,files:{}};
+const trackNow=()=>over?5:clamp(world,0,4);
+const getTrack=i=>song.files[i]||(song.files[i]=fetch(`music/${TRACKS[i][0]}.mp3`).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).catch(()=>{delete song.files[i];return null}));
+function fadeOut(d=1.2){const q=song.src,g=song.g;song.src=null;if(!q)return;const t=ac.currentTime;g.gain.cancelScheduledValues(t);g.gain.setTargetAtTime(0,t,d/4);q.stop(t+d+.1)}
+async function loadSong(i){song.busy=i;let buf=null;try{const d=await getTrack(i);if(!d)throw 0;delete song.files[i];buf=await new Promise((ok,no)=>{const q=ac.decodeAudioData(d,ok,no);q?.catch?.(no)})}catch(e){}
+  song.busy=-1;if(i!==trackNow())return playSong();fadeOut();song.i=i;song.at=0;song.buf=buf;
+  if(buf){song.tag?.pause();song.tag=null}else{const a=song.tag=song.tag||new Audio();a.src=`music/${TRACKS[i][0]}.mp3`;a.loop=true;a.volume=MUSIC}
+  playSong();if(i<5)getTrack(i+1)}
+function playSong(){if(!ac)return;const on=sound==0&&playing,want=trackNow();if(song.i!==want&&song.busy<0)loadSong(want);
+  if(song.tag){if(on&&!document.hidden)song.tag.play().catch(()=>{});else song.tag.pause();return}if(!song.buf)return;
+  if(on&&!song.src){const q=song.src=ac.createBufferSource(),g=song.g=ac.createGain();q.buffer=song.buf;q.loop=true;g.gain.value=TRACKS[song.i][1];q.connect(g).connect(mus);song.t0=ac.currentTime;q.start(0,song.at)}
+  else if(!on&&song.src){song.at=(song.at+ac.currentTime-song.t0)%song.buf.duration;fadeOut(.15)}}
 function initAudio(){try{if(!ac){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){} // plays even with the iPad's silent switch on
-    ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createGain();out.gain.value=sound==2?0:SFX;out.connect(ac.destination);mus=ac.createGain();mus.gain.value=MUSIC;mus.connect(ac.destination);loadSong()}if(ac.state!='running')ac.resume();playSong()}catch(e){}}
+    ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createGain();out.gain.value=sound==2?0:SFX;out.connect(ac.destination);mus=ac.createGain();mus.gain.value=MUSIC;mus.connect(ac.destination)}if(ac.state!='running')ac.resume();playSong()}catch(e){}}
 for(const k of['pointerup','touchend','keydown'])addEventListener(k,()=>{if(ac&&playing&&!document.hidden&&ac.state!='running')ac.resume().catch(()=>{});if(song.tag)playSong()},true);
 document.addEventListener('visibilitychange',()=>{if(ac)(document.hidden?ac.suspend():ac.resume()).catch(()=>{});playSong()});
 // the music dips for a moment under the big sound effects
@@ -618,7 +628,7 @@ function setTree(from=team.total){const was=Math.floor(from/NEED),n=Math.floor(t
 function travel(){const want=Math.min(Math.floor(team.total/NEED),GOAL-1);if(want===world||over)return;const f=$('fade');f.firstElementChild.textContent=WORLDS[want].n;f.style.opacity=1;setTimeout(()=>{setWorld(want);me.gr=null;me.on=null;ring=-1;for(const d of drops.splice(0))scene.remove(d.g);petBox.visible=false;me.board=true;me.inv_t=3;if(!me.out)spawn();tipped=false},600);setTimeout(()=>{f.style.opacity=0;say(`World ${want+1} of ${GOAL}: ${WORLDS[want].n}!${want==2?' Low gravity!':want==3?' Swim jumps!':''}`,4)},1900)}
 /* the end: everyone's stats in one table */
 let endT=0;
-function finish(){if(over)return;over=true;fire=false;me.gr=null;ring=-1;$('task').hidden=true;$('petM').hidden=$('morM').hidden=true;document.exitPointerLock?.();$('endM').hidden=false;endT=0;sfx.prize();setTimeout(()=>sfx.prize(),500)}
+function finish(){if(over)return;over=true;fire=false;me.gr=null;ring=-1;$('task').hidden=true;$('petM').hidden=$('morM').hidden=true;document.exitPointerLock?.();$('endM').hidden=false;endT=0;playSong();sfx.prize();setTimeout(()=>sfx.prize(),500)}
 function scores(){const all=[{name:me.name+' (you)',k:me.k,st:me.st},...[...net.ps.values()].filter(p=>p.st.length).map(p=>({name:p.name,k:p.k,st:p.st}))];for(const g of net.gone.values())if(g.game===team.game&&!all.some(a=>a.name===g.name))all.push(g);all.sort((a,b)=>b.st[0]-a.st[0]||b.st[1]-a.st[1]);
   const best=STATS.map((_,i)=>Math.max(...all.map(p=>p.st[i]))),el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e},tb=document.createElement('table'),hr=document.createElement('tr');hr.append(el('th','Player'),...STATS.map(x=>el('th',x)));tb.append(hr);for(const p of all){const tr=document.createElement('tr');tr.append(el('td',p.name),...p.st.map((v,i)=>el('td',v,v&&v===best[i]?'top':'')));tb.append(tr)}$('endS').replaceChildren(tb);
   const who=i=>all.filter(p=>best[i]&&p.st[i]===best[i]).map(p=>p.name.replace(' (you)','')).join(' and ');$('awards').textContent=[[3,'Poop champion'],[4,'Alien splatter'],[7,'Grind master'],[5,'Slime catcher']].filter(a=>who(a[0])).map(a=>`${a[1]}: ${who(a[0])}`).join('.  ')}
@@ -681,7 +691,7 @@ function play(){me.name=$('nick').value.trim().slice(0,12)||KIDS[me.k][0];deckV.
 $('go').onclick=()=>{initAudio();spawn();play();say('Find the 6 ingredients! Follow the lights',4);if(!touchy)try{cv.requestPointerLock()?.catch?.(()=>{})}catch(e){}};
 function boot(d={}){let k=0,n='';try{[k,n]=JSON.parse(localStorage.getItem('fct'))||[0,'']}catch(e){}try{const v=JSON.parse(localStorage.getItem('fct4')||localStorage.getItem('fct2'));if(v){if(okBowl(v.bowl)){if(v.bowl[0]>=WIN)team.game=v.bowl[2]+1;else{[team.total,team.mask,team.game]=v.bowl;if(Array.isArray(v.st)&&v.st.length==STATS.length)me.st=v.st.map(x=>num(x)|0);me.gave=me.st[0]}}if(MORPHS[v.morph])me.morph=v.morph;me.own=petList(v.own,9);if(!me.own.length&&PETS[v.pet])me.own=[v.pet];me.eq=v.eq?petList(v.eq,5).filter(k=>me.own.includes(k)):me.own.slice(0,5)}}catch(e){}own=!!n;if(n)$('nick').value=String(n).slice(0,12);choose(clamp(num(k)|0,0,KIDS.length-1));
   if(d&&d.playing&&d.me){Object.assign(me,d.me,{on:null,gr:null});$('nick').value=me.name;play();}
-  setTree();$('go').disabled=false;$('go').textContent='Play';requestAnimationFrame(frame)}
+  setTree();getTrack(trackNow());$('go').disabled=false;$('go').textContent='Play';requestAnimationFrame(frame)}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({playing,me:{...me,on:null}}));if(hot?.ready)hot.ready(boot);else boot(hot?.data||{});
 /* ---------- online: inside Claude it uses Claude's own room; on any other website the devices link up directly, no accounts needed ---------- */
 function link(r){net.room=r;if(r)r.onPeers(onPeers,()=>{net.room=null;for(const p of net.ps.values()){if(p.g)trash(p.g);undress(p)}net.ps.clear();if(!playing)lobby()});lobby()}
