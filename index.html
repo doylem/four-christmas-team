@@ -280,7 +280,7 @@ function layWorld(w){
 
   // 4 the skate park: rings, ramps and rails
   box(34,.012,40,34,.05,34,W.park,false);[[30,38,3,.9],[37,43,3,.9],[34,46,2.4,1.4]].forEach(b=>{box(b[0],0,b[1],b[2],b[3],b[2],W.plat[0]);box(b[0],b[3],b[1],b[2]+.1,.1,b[2]+.1,W.plat[5],false)});
-  RINGS.forEach((r,i)=>{let a=i/10*Math.PI*2-Math.PI*.75,q=i%2?13.5:11.5;if(w==1||w==3)a=-Math.PI*.75-i/10*Math.PI*2;if(w==4)q=i%2?8:13.5;r.x=34+Math.cos(a)*q;r.z=40+Math.sin(a)*q;r.a=a;if(w==2||w==3){const b=i/10*Math.PI*2;r.x=34+Math.cos(b)*13*(w==2?-1:1);r.z=40+Math.sin(b*2)*11;r.a=b+.8}r.y=w==2?(i?2.6:1.6):i%3==2?3.4:1.6});
+  RINGS.forEach((r,i)=>{let a=i/10*Math.PI*2-Math.PI*.75,q=i%2?13.5:11.5;if(w==1||w==3)a=-Math.PI*.75-i/10*Math.PI*2;if(w==4)q=i%2?8:13.5;r.x=34+Math.cos(a)*q;r.z=40+Math.sin(a)*q;r.a=a;if(w==2||w==3){const b=i/10*Math.PI*2;r.x=34+Math.cos(b)*13;r.z=40+Math.sin(b*2)*11;r.a=b+.8}r.y=w==2?(i?2.6:1.6):i%3==2?3.4:1.6});
   rail([[24,.9,32],[29,.9,31],[34,.9,33],[39,.9,31],[44,.9,32]]);rail([[24,2,51.5],[29,2,51.5],[36,1.2,51.5],[45,.8,51.5]]);rail([[42,.8,36],[42,1.5,41],[42,.8,47]]);
   // rails by the kitchen
   rail([[14,.9,22],[14.6,.9,15],[14,.9,8],[14.6,.9,1]]);rail([[-14,.9,22],[-14.6,.9,15],[-14,.9,8],[-14.6,.9,1]]);
@@ -635,7 +635,7 @@ function quests(dt,t){
   startL.visible=ring<0&&!me.ing[3];
   RINGS.forEach((r,i)=>{r.m.visible=!me.ing[3]&&(ring<0?i==0:i>=ring);r.m.material=i==Math.max(ring,0)?ringM[0]:i==ring+1?ringM[1]:ringM[2]});
   const task=$('task');let msg='';
-  if(!me.ing[3]){const r=RINGS[Math.max(0,ring)];if(Math.hypot(me.x-r.x,me.y+.9-r.y,me.z-r.z)<2.3){if(ring<0){ring=1;ringT=SKATE_TIME;me.board=true;say('Skate through the rings!')}else ring++;sfx.catch();burst(r.x,r.y,r.z,['#ffcf3f','#ff8f2e'],14);if(ring>=RINGS.length){ring=-1;gain(3)}}
+  if(!me.ing[3]){const r=RINGS[Math.max(0,ring)];if(Math.hypot(me.x-r.x,me.y+.9-r.y,me.z-r.z)<(world==2?3.4:2.3)){if(ring<0){ring=1;ringT=SKATE_TIME+(world==2?15:0);me.board=true;say('Skate through the rings!')}else ring++;sfx.catch();burst(r.x,r.y,r.z,['#ffcf3f','#ff8f2e'],14);if(ring>=RINGS.length){ring=-1;gain(3)}}
     if(ring>0){ringT-=dt;msg=`Ring ${ring} of ${RINGS.length-1}: ${Math.ceil(ringT)}s`;if(ringT<=0){ring=-1;msg='';say('Out of time! Try again')}}}
   const useful=me.ing.map((v,i)=>v&&!inBowl(i)?i:-1).filter(i=>i>=0),full=team.mask==FULL;
   if(!inKitchen(me.y)){if(full)msg='The bowl is full! Bake it in the kitchen!';else if(useful.length&&!msg)msg=`Carrying ${useful.length}: take ${useful.length==1?'it':'them'} to the kitchen!`;if(me.y<1&&Math.abs(me.x)<1.1&&me.z>7.5&&me.z<8.35)door(true)}
