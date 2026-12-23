@@ -83,19 +83,33 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--gold);outline-o
 #knob{position:absolute;left:32px;top:32px;width:48px;height:48px;border-radius:50%;background:#fffc}
 #hurt{position:absolute;inset:0;background:#7a4a1f;opacity:0}
 #lock{position:absolute;left:50%;bottom:100px;transform:translateX(-50%);background:#0d2b45dd;border-radius:12px;padding:6px 14px;white-space:nowrap;font-size:15px}
-@media(max-width:600px){#tools{top:58px}#board{top:110px}}@media(max-width:480px){#lives{width:62px;font-size:28px}#lives svg{width:26px}#face{display:none}#inv button{width:50px}#ings svg{width:26px;height:26px}#ings{gap:2px}}
+@media(max-width:600px){#tools{top:58px}#board{top:110px}#feed{top:110px}}@media(max-width:480px){#lives{width:62px;font-size:28px}#lives svg{width:26px}#face{display:none}#inv button{width:50px}#ings svg{width:26px;height:26px}#ings{gap:2px}}
 @media(max-height:460px){#msg{top:26%}#bSkate{right:206px;bottom:104px}#task{top:60px}}
 </style>
 <div id="hud" hidden>
 <div id="hurt"></div><div id="aim"></div>
 <div id="ings" aria-label="Ingredients found"></div><div id="feed" aria-live="polite"></div>
-<div id="tools"><button id="view2">Close view</button><button id="mute">Sound on</button></div><div id="board"></div>
+<div id="tools"><button id="petB">Pets</button><button id="view2">Close view</button><button id="mute">Sound on</button></div><div id="board"></div>
 <div id="task" hidden></div><div id="msg" class="big" aria-live="polite"></div>
 <div id="block" hidden><div class="win"><div class="reel"></div></div><span></span></div>
 <div id="lock" hidden>Click the game to look around</div>
 <div id="touch" hidden><div id="stick"><div id="knob"></div></div><button id="bSkate">Skate</button><button id="bUse">Splat</button><button id="bJump">Jump</button></div>
 <div id="bar"><div id="lives" aria-label="Lives"></div><div id="inv"></div><div id="face"></div></div>
 </div>
+
+<style>
+#petM{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;touch-action:pan-y;padding:14px;background:#0d2b45a8}
+#petM>div{width:min(620px,100%);background:#0d2b45;border:5px solid var(--gold);border-radius:22px;padding:16px}
+#petM h2{font-size:32px}#petN{margin:4px 0 12px;font-size:15px}
+#petL{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#petL button{background:#ffffff1c;border:4px solid transparent;border-radius:16px;padding:8px 4px;display:grid;justify-items:center;font-size:14px;line-height:1.3}
+#petL svg{width:62px;height:62px}#petL b{font-size:17px}#petL em{font-style:normal;color:var(--gold)}
+#petL .on{background:var(--snow);color:#12304a;border-color:var(--gold)}#petL .on em{color:#b3141f}
+#petL :disabled{cursor:default}#petL :disabled svg{filter:brightness(0);opacity:.45}
+#petX{margin-top:12px;width:100%;height:52px;border-radius:14px;background:var(--red);box-shadow:0 5px 0 var(--deep);font:400 22px "Lilita One",sans-serif}
+@media(max-height:460px){#petL{grid-template-columns:repeat(6,minmax(0,1fr))}#petL button{font-size:13px}#petL svg{width:44px;height:44px}}
+</style>
+<div id="petM" role="dialog" aria-label="Pets" hidden><div><h2>Your pets</h2><p id="petN"></p><div id="petL"></div><button id="petX">Back to the game</button></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
@@ -325,7 +339,7 @@ const sfx={jump:()=>tone(260,.16,'triangle',.2,520),shoot:()=>tone(1100,.18,'saw
 $('mute').onclick=()=>{sound=(sound+1)%3;if(out)out.gain.value=sound==2?0:SFX;$('mute').textContent=['Sound on','Music off','Sound off'][sound];initAudio()};
 
 /* ---------- player state ---------- */
-const me={k:0,name:'',x:0,y:0,z:20,vx:0,vy:0,vz:0,yaw:0,pitch:0,ground:false,jumps:0,coy:0,board:true,lives:LIVES,ing:[0,0,0,0,0,0],inv:[10,0,0,0,0],sel:0,inv_t:0,speedT:0,jumpT:0,shieldT:0,slimeN:0,alienN:0,gave:0,mixI:0,mixT:0,cakeT:0,pet:-1,boxes:0,bake:0,out:0,on:null};
+const me={k:0,name:'',x:0,y:0,z:20,vx:0,vy:0,vz:0,yaw:0,pitch:0,ground:false,jumps:0,coy:0,board:true,lives:LIVES,ing:[0,0,0,0,0,0],inv:[10,0,0,0,0],sel:0,inv_t:0,speedT:0,jumpT:0,shieldT:0,slimeN:0,alienN:0,gave:0,mixI:0,mixT:0,cakeT:0,own:[],eq:[],boxes:0,bake:0,out:0,on:null};
 let playing=false,over=false,ring=-1,ringT=0,cd=0,mood=0,moodT=0,buf=0;
 const say=(t,s=2)=>{$('msg').textContent=t;$('msg').style.opacity=1;clearTimeout(say.t);say.t=setTimeout(()=>$('msg').style.opacity=0,s*1000)};
 const feed=t=>{const d=document.createElement('div');d.textContent=t;$('feed').append(d);while($('feed').children.length>4)$('feed').firstChild.remove();setTimeout(()=>d.remove(),5000)};
@@ -344,7 +358,7 @@ function mystery(){queue.push('item');if(!spinning)spin()}
 function roll(list,prize,title,done){const b=$('block'),reel=b.querySelector('.reel'),cap=b.querySelector('span'),L=list.length;b.hidden=false;cap.textContent=title;let n=0;const i=Math.floor(Math.random()*L),total=17+((prize-i-17)%L+L)%L;
   const go=()=>{reel.innerHTML=PIC[list[(i+n)%L][0]];sfx.tick();if(n++<total)return setTimeout(go,50+n*n*.7);done(cap);setTimeout(()=>{b.hidden=true;spin()},1900)};go()}
 function spin(){const q=queue.shift();spinning=!!q;if(!q)return;
-  if(q=='pet'){let x=Math.random()*100,k=0;while(k<5&&(x-=PETS[k][4])>=0)k++;return roll(PETS,k,'Rolling for a pet!',cap=>{const t=PETS[k],pc=Math.round((t[3]-1)*100);cap.textContent=`${t[2]}: ${t[1]}`;sfx.prize();setMood(2,2);burst(me.x-Math.sin(me.yaw)*2,me.y+1.2,me.z-Math.cos(me.yaw)*2,['#ffcf3f','#fff','#5fd0ff'],k==5?50:18);ev('pet',k);if(k>me.pet){me.pet=k;save();say(k==5?'LEGENDARY PICKLE! Mega speed!':`You got a ${t[1].toLowerCase()}! ${pc}% faster`,3)}else say(k==me.pet?`Another ${t[1].toLowerCase()}! You already have one`:`A ${t[1].toLowerCase()}! But your ${PETS[me.pet][1].toLowerCase()} is faster, so it stays`,3)})}
+  if(q=='pet'){let x=Math.random()*100,k=0;while(k<5&&(x-=PETS[k][4])>=0)k++;return roll(PETS,k,'Rolling for a pet!',cap=>{const t=PETS[k],pc=Math.round((t[3]-1)*100);cap.textContent=`${t[2]}: ${t[1]}`;sfx.prize();setMood(2,2);burst(me.x-Math.sin(me.yaw)*2,me.y+1.2,me.z-Math.cos(me.yaw)*2,['#ffcf3f','#fff','#5fd0ff'],k==5?50:18);ev('pet',k);const fresh=!me.own.includes(k),nm=t[1].toLowerCase();if(fresh){me.own.push(k);const n=me.eq.length;if(n<3)me.eq.push(k);save();petMenu();say(k==5?(n>2?'LEGENDARY PICKLE! Open Pets to use it!':'LEGENDARY PICKLE! Mega speed!'):n==2?`You got a ${nm}! It is riding on your head!`:n>2?`You got a ${nm}! Open Pets to use it`:`You got a ${nm}! ${pc}% speed boost`,3)}else say(`Another ${nm}! You already have one`,3)})}
   const w=[0,0,0,1,1,2,2,3,3,4,4],prize=w[Math.floor(Math.random()*w.length)];
   roll(ITEMS,prize,'Mystery block!',cap=>{const t=ITEMS[prize];cap.textContent=t[1];me.inv[prize]+=prize==0?12:1;say(t[2],2.4);hud();if(prize==4){sfx.poop();lose('',true)}else{sfx.prize();setMood(2,1.5)}if(Math.random()<PET_CHANCE)setTimeout(()=>{me.boxes++;say('A pet box! Click it!',3)},1900)})}
 /* pet box: waits in front of you until you click it */
@@ -352,11 +366,22 @@ const petBox=new T.Group();{part(petBox,B1,mat('#5fd0ff','#0b4f7a'),0,0,0,1);par
 function openPet(){if(!me.boxes||!petBox.visible)return false;me.boxes--;petBox.visible=false;burst(petBox.position.x,petBox.position.y,petBox.position.z,['#5fd0ff','#fff','#ffcf3f'],26);sfx.catch();queue.push('pet');if(!spinning)spin();return true}
 const _v=new T.Vector3(),_w=new T.Vector3();
 function aimAt(nx,ny,lim){if(!me.boxes||!petBox.visible)return false;_v.set(nx,ny,.5).unproject(cam).sub(cam.position).normalize();_w.copy(petBox.position).sub(cam.position);const d=_w.length();return d<16&&_v.angleTo(_w)<Math.max(lim,Math.atan(.95/d))}
-let petG=null,petK=-1;
-function petFollow(o,g,k,x,y,z,yaw,dt,t,ah=.3){const s=Math.sin(yaw),c=Math.cos(yaw),tx=x-s*ah-c*1.5,tz=z-c*ah+s*1.5,f=Math.min(1,dt*7);if(Math.hypot(g.position.x-tx,g.position.z-tz)>14||Math.abs(o.py-y)>20||o.py===undefined){g.position.set(tx,y,tz);o.py=y}const dx=tx-g.position.x,dz=tz-g.position.z,mv=Math.hypot(dx,dz)>.25;g.position.x+=dx*f;g.position.z+=dz*f;o.py+=(y-o.py)*Math.min(1,dt*9);g.position.y=o.py+(mv?Math.abs(Math.sin(t*11))*.25:Math.abs(Math.sin(t*2))*.04);const w=mv?Math.atan2(dx,dz):yaw+Math.PI;g.rotation.y+=Math.atan2(Math.sin(w-g.rotation.y),Math.cos(w-g.rotation.y))*Math.min(1,dt*8)}
+const petList=(a,n)=>Array.isArray(a)?[...new Set(a.filter(k=>Number.isInteger(k)&&PETS[k]))].slice(0,n):[];
+const petSpeed=()=>me.eq.reduce((m,k)=>Math.max(m,PETS[k][3]),1); // your fastest pet out sets the boost
+/* pet menu: tap a pet to bring it out or put it away */
+function petMenu(){$('petB').textContent=me.own.length?`Pets ${me.own.length}`:'Pets';$('petN').textContent=me.own.length?`${me.eq.length} of 3 out. Two walk with you and the third rides on your head.`:'No pets yet. Look for pet boxes from mystery blocks!';
+  [...$('petL').children].forEach((b,k)=>{const has=me.own.includes(k),at=me.eq.indexOf(k),t=PETS[k];b.disabled=!has;b.className=at>=0?'on':'';b.setAttribute('aria-pressed',at>=0);b.children[1].textContent=has?t[1]:'???';b.children[2].textContent=has?`${Math.round((t[3]-1)*100)}% faster`:t[2];b.children[3].textContent=!has?'Not found':at<0?'Tap to use':at==2?'On your head':'With you'})}
+$('petL').innerHTML=PETS.map(t=>`<button>${PIC[t[0]]}<b></b><span></span><em></em></button>`).join('');
+[...$('petL').children].forEach((b,k)=>b.onclick=()=>{const i=me.eq.indexOf(k);if(i>=0)me.eq.splice(i,1);else{if(me.eq.length>2)me.eq.pop();me.eq.push(k)}sfx.catch();save();petMenu()});
+function openPets(on=$('petM').hidden){if(on&&!playing)return;$('petM').hidden=!on;if(on){petMenu();fire=false;document.exitPointerLock?.()}else if(!touchy)try{cv.requestPointerLock()?.catch?.(()=>{})}catch(e){}}
+$('petB').onclick=()=>openPets();$('petX').onclick=()=>openPets(false);
+function petFollow(o,g,k,x,y,z,yaw,dt,t,ah=.3,side=-1){const s=Math.sin(yaw),c=Math.cos(yaw),tx=x-s*ah+c*1.5*side,tz=z-c*ah-s*1.5*side,f=Math.min(1,dt*7);if(Math.hypot(g.position.x-tx,g.position.z-tz)>14||Math.abs(o.py-y)>20||o.py===undefined){g.position.set(tx,y,tz);o.py=y}const dx=tx-g.position.x,dz=tz-g.position.z,mv=Math.hypot(dx,dz)>.25;g.position.x+=dx*f;g.position.z+=dz*f;o.py+=(y-o.py)*Math.min(1,dt*9);g.position.y=o.py+(mv?Math.abs(Math.sin(t*11))*.25:Math.abs(Math.sin(t*2))*.04);const w=mv?Math.atan2(dx,dz):yaw+Math.PI;g.rotation.y+=Math.atan2(Math.sin(w-g.rotation.y),Math.cos(w-g.rotation.y))*Math.min(1,dt*8)}
+function undress(o){for(const q of o.crew||[])trash(q.g);o.crew=[];o.crewKey=''}
+function crew(o,eq,x,y,z,yaw,show,dt,t,ah){const key=eq.join();if(o.crewKey!==key){undress(o);o.crewKey=key;o.crew=eq.map(k=>({k,g:petModel(k)}))}
+  o.crew.forEach((q,i)=>{const g=q.g;g.visible=show;if(i<2)return petFollow(q,g,q.k,x,y,z,yaw,dt,t,ah,i?1:-1);g.scale.setScalar(.8);g.visible=show&&ah<1;g.position.set(x,y+2.02+Math.abs(Math.sin(t*4))*.05,z);g.rotation.y=yaw+Math.PI})}
 const mePet={};
-function pets(dt,t){if(petK!==me.pet){if(petG)trash(petG);petK=me.pet;petG=petK>=0?petModel(petK):null;mePet.py=undefined}if(petG){petG.visible=playing;petFollow(mePet,petG,petK,me.x,me.y,me.z,me.yaw,dt,t,third?.3:2.6)}
-  for(const p of net.ps.values()){if(p.petK!==p.pet){if(p.petG)trash(p.petG);p.petK=p.pet;p.petG=p.pet>=0?petModel(p.pet):null;p.py=undefined}if(p.petG){p.petG.visible=p.g.visible;petFollow(p,p.petG,p.pet,p.x,p.y,p.z,p.yaw,dt,t)}}
+function pets(dt,t){crew(mePet,me.eq,me.x,me.y,me.z,me.yaw,playing&&!me.out,dt,t,third?.3:2.6);
+  for(const p of net.ps.values())crew(p,p.eq,p.g.position.x,p.g.position.y,p.g.position.z,p.yaw,p.g.visible,dt,t,.3)
   if(playing&&me.boxes>0){const far=Math.hypot(petBox.position.x-me.x,petBox.position.y-me.y,petBox.position.z-me.z)>14;if(!petBox.visible||far){petBox.visible=true;let d=3.4;const s=Math.sin(me.yaw),c=Math.cos(me.yaw);while(d>1.2&&bump(me.x-s*d,me.y+.3,me.z-c*d))d-=.4;petBox.position.set(me.x-s*d,me.y+1.1,me.z-c*d);petBox.base=me.y+1.1;sfx.catch()}petBox.position.y=petBox.base+Math.sin(t*3)*.12;petBox.rotation.y=t*1.2}else petBox.visible=false}
 function gain(i){if(me.ing[i])return;me.ing[i]=1;say(inBowl(i)?`Spare ${INGS[i][1].toLowerCase()}! Save it for the next cake`:`You found the ${INGS[i][1].toLowerCase()}! Take it to the kitchen`,3);sfx.prize();burst(me.x,me.y+1.5,me.z,['#ffcf3f','#fff','#d3202f'],24);ev('ing',i);setMood(2,2);hud();setTimeout(mystery,900)}
 function lose(by,force){if(over||me.out||(!force&&(me.inv_t>0||me.shieldT>0)))return false;me.lives--;me.inv_t=2;setMood(1,1.2);$('hurt').style.transition='none';$('hurt').style.opacity=.55;requestAnimationFrame(()=>{$('hurt').style.transition='opacity .7s';$('hurt').style.opacity=0});sfx.hit();
@@ -366,9 +391,9 @@ function view(){third=!third;$('view2').textContent=third?'Close view':'Far view
 function spawn(){me.x=rnd(-3,3);me.y=0;me.z=20+rnd(-1.5,1.5);me.vx=me.vy=me.vz=0;me.yaw=0;me.pitch=third?-.1:.05}
 /* ---------- controls ---------- */
 const keys={};let touchy=matchMedia('(pointer:coarse)').matches||(navigator.maxTouchPoints>1&&/Mac|iPad|iPhone/.test(navigator.userAgent));addEventListener('pointerdown',e=>{if(e.pointerType=='touch')touchy=true},true);let stick={x:0,y:0},stickId=null,lookId=null,lx=0,ly=0,moved=0,fire=false,locked=false;
-$('how').innerHTML=touchy?'<span>Left thumb: move. Right thumb: look around.</span><span>Tap a treat at the bottom to eat it. Tap a pet box to open it.</span><span>Jump twice for a double jump. Tap Walk to hop off your board for parkour.</span>':'<span>WASD or arrows: move. Mouse: look. Click: splat.</span><span>Space: jump (twice for a double jump). Shift: on or off your skateboard. V: change view. M: sound.</span><span>1 to 5: use your goodies. Click a pet box to open it.</span>';
+$('how').innerHTML=touchy?'<span>Left thumb: move. Right thumb: look around.</span><span>Tap a treat at the bottom to eat it. Tap a pet box to open it.</span><span>Jump twice for a double jump. Tap Walk to hop off your board for parkour.</span>':'<span>WASD or arrows: move. Mouse: look. Click: splat.</span><span>Space: jump (twice for a double jump). Shift: on or off your skateboard. V: view. P: pets. M: sound.</span><span>1 to 5: use your goodies. Click a pet box to open it.</span>';
 const typing=e=>e.target.tagName=='INPUT';
-addEventListener('keydown',e=>{if(typing(e)||!playing)return;if(/^(Arrow|Space|Tab)/.test(e.code)&&!over)e.preventDefault();if(e.repeat)return;keys[e.code]=1;if(e.code=='Space')buf=.15;if(/^Shift/.test(e.code))skate();if(/^Digit[1-5]$/.test(e.code))pick(+e.code[5]-1);if(e.code=='KeyV')view();if(e.code=='KeyM')$('mute').click();if(e.code=='KeyF')fire=true});
+addEventListener('keydown',e=>{if(typing(e)||!playing)return;if(/^(Arrow|Space|Tab)/.test(e.code)&&!over)e.preventDefault();if(e.repeat)return;keys[e.code]=1;if(e.code=='Space')buf=.15;if(/^Shift/.test(e.code))skate();if(/^Digit[1-5]$/.test(e.code))pick(+e.code[5]-1);if(e.code=='KeyV')view();if(e.code=='KeyP')openPets();if(e.code=='Escape')$('petM').hidden=true;if(e.code=='KeyM')$('mute').click();if(e.code=='KeyF')fire=true});
 addEventListener('keyup',e=>{keys[e.code]=0;if(e.code=='KeyF')fire=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0;fire=false});
 function skate(){if(over||me.out)return;me.board=!me.board;sfx.tick()}
@@ -397,7 +422,7 @@ const bump=(x,y,z)=>{for(const s of solids)if(hits(s,x,y,z))return s;return null
 function moveMovers(){const t=Date.now()/1000;for(const m of movers){const v=Math.sin(t*6.2832/m.per+m.ph)*m.amp;for(const a of['x','y','z']){const n=m.o[a]+(a==m.ax?v:0),old=a=='y'?m.s.y+.5:m.s[a];m.d[a]=n-old;if(a=='y')m.s.y=n-.5;else m.s[a]=n}m.g.position.set(m.s.x,m.s.y+.5,m.s.z)}}
 function walk(dt){
   let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-stick.y,r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+stick.x;const l=Math.hypot(f,r);if(l>1){f/=l;r/=l}
-  const sp=(me.board?SKATE:WALK)*Math.min(2.1,(me.speedT>0?1.45:1)*(me.pet>=0?PETS[me.pet][3]:1)),s=Math.sin(me.yaw),c=Math.cos(me.yaw),wx=(-s*f+c*r)*sp,wz=(-c*f-s*r)*sp,a=(me.ground?(me.board?3.2:12):(me.board?2:5))*dt,k=Math.min(1,a);
+  const sp=(me.board?SKATE:WALK)*Math.min(2.1,(me.speedT>0?1.45:1)*petSpeed()),s=Math.sin(me.yaw),c=Math.cos(me.yaw),wx=(-s*f+c*r)*sp,wz=(-c*f-s*r)*sp,a=(me.ground?(me.board?3.2:12):(me.board?2:5))*dt,k=Math.min(1,a);
   me.vx+=(wx-me.vx)*k;me.vz+=(wz-me.vz)*k;
   if(me.on){me.x+=me.on.d.x;me.z+=me.on.d.z;me.y=me.on.s.y+me.on.s.h+.001}
   buf-=dt;me.coy=me.ground?.13:me.coy-dt;if(me.ground)me.jumps=0;
@@ -449,19 +474,19 @@ function heard(p,k,d){if(k=='pick'||k=='poop'||k=='apick'){if(Array.isArray(d)&&
   else if(k=='al'&&aliens[d]){aliens[d].dead=1;aliens[d].hide=2.5;burst(aliens[d].x,1.2,aliens[d].z,['#7be04a','#5fae2c'],12);if(net.host)killAlien(d)}
   else if(k=='sl'&&slimes[d]){slimes[d].dead=1;slimes[d].hide=2.5;if(net.host)killSlime(d)}
   else if(k=='ing'&&INGS[d])feed(`${p.name} found the ${INGS[d][1].toLowerCase()}`);else if(k=='put'&&INGS[d]){feed(`${p.name} added the ${INGS[d][1].toLowerCase()} to the bowl`);sfx.catch()}else if(k=='cake'){feed(`${p.name} baked a cake!`);sfx.catch()}else if(k=='pet'&&PETS[d])feed(`${p.name} got a ${PETS[d][1].toLowerCase()}!`);else if(k=='out')feed(`${p.name} ran out of lives`);else if(k=='ouch')feed(`${p.name} got splatted by ${str(d,'someone')}`)}
-function onPeers({peers,left}){for(const q of left){const p=net.ps.get(q.peer);if(p){if(p.g)trash(p.g);if(p.petG)trash(p.petG);net.ps.delete(q.peer);if(playing)feed(`${p.name} left`)}}
+function onPeers({peers,left}){for(const q of left){const p=net.ps.get(q.peer);if(p){if(p.g)trash(p.g);undress(p);net.ps.delete(q.peer);if(playing)feed(`${p.name} left`)}}
   for(const q of peers){if(q.sameTab){net.me=q.peer;continue}const d=q.presence;if(q.kind!='viewer'||!Array.isArray(d.p))continue;
     let p=net.ps.get(q.peer);const k=clamp(num(d.c)|0,0,4),name=str(d.n,KIDS[k][0]);
     if(!p){p={x:0,y:0,z:0,yaw:0,seen:Array.isArray(d.ev)?Math.max(0,...d.ev.map(e=>num(e?.[0]))):0};net.ps.set(q.peer,p);if(playing)feed(`${name} joined`)}
     if(p.k!==k||p.name!==name){if(p.g)trash(p.g);p.k=k;p.name=name;p.g=kidModel(k,name);p.fresh=true}
-    p.at=q.updatedAt;p.x=clamp(num(d.p[0]),-99,99);p.y=clamp(num(d.p[1]),0,99);p.z=clamp(num(d.p[2]),-99,99);p.yaw=num(d.p[3]);p.board=!!d.b;p.lives=num(d.l);p.got=num(d.g);p.pet=Number.isInteger(d.pt)&&PETS[d.pt]?d.pt:-1;p.ck=clamp(num(d.k)|0,0,999);p.h=d.h;
+    p.at=q.updatedAt;p.x=clamp(num(d.p[0]),-99,99);p.y=clamp(num(d.p[1]),0,99);p.z=clamp(num(d.p[2]),-99,99);p.yaw=num(d.p[3]);p.board=!!d.b;p.lives=num(d.l);p.got=num(d.g);p.eq=petList(Array.isArray(d.pt)?d.pt:[d.pt],3);p.ck=clamp(num(d.k)|0,0,999);p.h=d.h;
     mergeBowl(d.bowl);if(Array.isArray(d.ev))for(const e of d.ev)if(Array.isArray(e)&&num(e[0])>p.seen){p.seen=e[0];if(playing)heard(p,e[1],e[2])}}
   if(!playing)lobby()}
 function lobby(){const n=[...net.ps.values()].map(p=>p.name);$('net').textContent=!net.room?'Playing solo on this device. To see each other inside Claude, sign in on each device.':n.length?`Playing now: ${n.join(', ')}. Jump in!`:'You are the first one here. Open this page on the other devices to play together.'}
 function sync(dt){const now=Date.now();let host=true;for(const[id,p]of net.ps){p.live=now-p.at<3000;if(p.live&&net.me&&id<net.me)host=false}net.host=host;
   if(!host){let hp=null,hid='~';for(const[id,p]of net.ps)if(p.live&&id<hid){hid=id;hp=p}if(hp&&hp.h&&hp.h!==net.last){net.last=hp.h;[[slimes,hp.h.s],[aliens,hp.h.a]].forEach(([l,a])=>{if(Array.isArray(a))l.forEach((s,i)=>{const v=a[i];if(!Array.isArray(v))return;s.x=clamp(num(v[0],s.x),-99,99);s.z=clamp(num(v[1],s.z),-99,99);s.yaw=num(v[2]);if(s.hide<=0){s.dead=v[3]?1:0;s.back=5}})})}}
   if(!net.room||!playing||(net.t-=dt)>0)return;net.t=.08;net.ev=net.ev.filter(e=>now-e[3]<1800).slice(-9);const R=n=>+n.toFixed(2),pk=l=>l.map(s=>[+s.x.toFixed(1),+s.z.toFixed(1),+s.yaw.toFixed(1),s.dead?1:0]);
-  net.room.presence({n:me.name,c:me.k,p:[R(me.x),R(me.y),R(me.z),R(me.yaw)],b:me.board,l:me.lives,g:me.ing.reduce((a,b)=>a+b),pt:me.pet,k:me.gave,bowl:[team.total,team.mask],t:net.n++,ev:net.ev.map(e=>e.slice(0,3)),h:host?{s:pk(slimes),a:pk(aliens)}:null}).catch(()=>{})}
+  net.room.presence({n:me.name,c:me.k,p:[R(me.x),R(me.y),R(me.z),R(me.yaw)],b:me.board,l:me.lives,g:me.ing.reduce((a,b)=>a+b),pt:me.eq,k:me.gave,bowl:[team.total,team.mask],t:net.n++,ev:net.ev.map(e=>e.slice(0,3)),h:host?{s:pk(slimes),a:pk(aliens)}:null}).catch(()=>{})}
 function drawPeers(dt,t){for(const p of net.ps.values()){const g=p.g;g.visible=p.live!==false&&(!playing||inKitchen(p.y)==inKitchen(me.y));if(p.fresh||Math.hypot(g.position.x-p.x,g.position.z-p.z)>9){g.position.set(p.x,p.y,p.z);p.fresh=false}const k=Math.min(1,dt*12),dx=p.x-g.position.x,dz=p.z-g.position.z;g.position.x+=dx*k;g.position.z+=dz*k;g.position.y+=(p.y-g.position.y)*k;const y=p.yaw+Math.PI;g.rotation.y+=Math.atan2(Math.sin(y-g.rotation.y),Math.cos(y-g.rotation.y))*k;pose(g,p.board,Math.hypot(dx,dz)>.08,Math.abs(p.y-g.position.y)>.12,t)}}
 let bT=0;function board(dt){if((bT-=dt)>0)return;bT=.5;const l=[...net.ps.values()].filter(p=>p.live).map(p=>[p.name,p.k,p.got,p.ck]);if(!l.length){$('board').textContent='';return}l.push([me.name+' (you)',me.k,0,me.gave]);l.sort((a,b)=>b[3]-a[3]||b[2]-a[2]);$('board').replaceChildren(...l.map(p=>{const d=document.createElement('div');d.style.setProperty('--k',KIDS[p[1]][1]);d.textContent=`${p[0]}: ${p[3]} delivered`;return d}))}
 
@@ -469,7 +494,7 @@ let bT=0;function board(dt){if((bT-=dt)>0)return;bT=.5;const l=[...net.ps.values
    bowl = which cake we are on, and which ingredients are in it. Devices swap it: a later cake wins, the same cake adds up. */
 const team={total:0,mask:0};
 const inBowl=i=>!!(team.mask>>i&1),FULL=63;
-function save(){try{localStorage.setItem('fct2',JSON.stringify({bowl:[team.total,team.mask],pet:me.pet}))}catch(e){}}
+function save(){try{localStorage.setItem('fct2',JSON.stringify({bowl:[team.total,team.mask],own:me.own,eq:me.eq}))}catch(e){}}
 function mergeBowl(b){if(!Array.isArray(b))return;const[c,m]=b;if(!Number.isInteger(c)||!Number.isInteger(m)||c<0||c>9999||m<0||m>FULL)return;if(c>team.total){const was=team.total;team.total=c;team.mask=m;me.bake=0;setTree(was)}else if(c===team.total&&(team.mask|m)!==team.mask)team.mask|=m;else return;hud();save()}
 function setTree(from=team.total){const was=Math.floor(from/10),n=Math.floor(team.total/10);treeL.text(`Cakes: ${team.total}   ${10-team.total%10} more for an ornament`);$('cakes').textContent=team.total+(team.total==1?' cake':' cakes');
   while(orn.length<Math.min(n,48))orn.push(ornament(orn.length));if(playing&&n>was){say(`${n*10} cakes! A new ornament is on the tree!`,5);sfx.prize();const g=orn[orn.length-1];for(let i=0;i<4;i++)setTimeout(()=>burst(g.position.x,g.position.y,g.position.z,['#ffcf3f','#fff','#d3202f'],22,7),i*350)}}
@@ -523,14 +548,14 @@ let own=false;
 function choose(k){me.k=k;[...$('kids').children].forEach((b,i)=>b.setAttribute('aria-pressed',i==k));if(!own)$('nick').value=KIDS[k][0];try{localStorage.setItem('fct',JSON.stringify([k,own?$('nick').value:'']))}catch(e){}}
 $('kids').innerHTML=KIDS.map((k,i)=>`<button aria-pressed="false">${face(i,2)}${k[0]}</button>`).join('');[...$('kids').children].forEach((b,i)=>b.onclick=()=>{own=false;choose(i)});
 $('nick').oninput=()=>{own=true;choose(me.k)};
-function play(){me.name=$('nick').value.trim().slice(0,12)||KIDS[me.k][0];deckV.m.material=mat(KIDS[me.k][1]);playing=true;playSong();$('menu').hidden=true;$('hud').hidden=false;$('nick').blur();setMood(0);hud()}
+function play(){me.name=$('nick').value.trim().slice(0,12)||KIDS[me.k][0];deckV.m.material=mat(KIDS[me.k][1]);playing=true;playSong();$('menu').hidden=true;$('hud').hidden=false;$('nick').blur();setMood(0);hud();petMenu()}
 $('go').onclick=()=>{initAudio();spawn();play();say('Find the 6 ingredients! Follow the lights',4);if(!touchy)try{cv.requestPointerLock()?.catch?.(()=>{})}catch(e){}};
-function boot(d={}){let k=0,n='';try{[k,n]=JSON.parse(localStorage.getItem('fct'))||[0,'']}catch(e){}try{const v=JSON.parse(localStorage.getItem('fct2'));if(v){if(Array.isArray(v.bowl)){mergeBowl(v.bowl)}if(PETS[v.pet])me.pet=v.pet}}catch(e){}own=!!n;if(n)$('nick').value=String(n).slice(0,12);choose(clamp(num(k)|0,0,4));
+function boot(d={}){let k=0,n='';try{[k,n]=JSON.parse(localStorage.getItem('fct'))||[0,'']}catch(e){}try{const v=JSON.parse(localStorage.getItem('fct2'));if(v){if(Array.isArray(v.bowl)){mergeBowl(v.bowl)}me.own=petList(v.own,6);if(!me.own.length&&PETS[v.pet])me.own=[v.pet];me.eq=v.eq?petList(v.eq,3).filter(k=>me.own.includes(k)):[...me.own]}}catch(e){}own=!!n;if(n)$('nick').value=String(n).slice(0,12);choose(clamp(num(k)|0,0,4));
   if(d&&d.playing&&d.me){Object.assign(me,d.me,{on:null});$('nick').value=me.name;play();}
   $('go').disabled=false;$('go').textContent='Play';requestAnimationFrame(frame)}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({playing,me:{...me,on:null}}));if(hot?.ready)hot.ready(boot);else boot(hot?.data||{});
 /* ---------- online: inside Claude it uses Claude's own room; on any other website the devices link up directly, no accounts needed ---------- */
-function link(r){net.room=r;if(r)r.onPeers(onPeers,()=>{net.room=null;for(const p of net.ps.values()){if(p.g)trash(p.g);if(p.petG)trash(p.petG)}net.ps.clear();if(!playing)lobby()});lobby()}
+function link(r){net.room=r;if(r)r.onPeers(onPeers,()=>{net.room=null;for(const p of net.ps.values()){if(p.g)trash(p.g);undress(p)}net.ps.clear();if(!playing)lobby()});lobby()}
 function direct(){ // everyone who opens the same web address lands in the same game; the first device passes messages between the others
   const id=Math.random().toString(36).slice(2,12),here=location.host+location.pathname.replace(/index\.html$/,'');let h=7;for(const c of here)h=(h*31+c.charCodeAt(0))>>>0;
   const ID='four-christmas-team-'+h.toString(36),all=new Map([[id,{peer:id,sameTab:true,isMe:true,kind:'viewer',presence:{},updatedAt:0}]]),opts=window.PEER_OPTS||{};let fn=null,peer=null,links=new Map(),isHub=false,timer=0,heard=0;
@@ -544,6 +569,6 @@ function direct(){ // everyone who opens the same web address lands in the same 
   hub();link({onPeers:f=>{fn=f;tell()},presence:async u=>{const q=all.get(id);Object.assign(q.presence,u);post({id,p:q.presence})}})}
 if(window.claude?.use)claude.use('room').then(link).catch(()=>link(null));
 else if(/^https?:$/.test(location.protocol)){const l=document.createElement('script');l.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';l.onload=direct;l.onerror=lobby;document.head.append(l)}else lobby();
-if(location.protocol=='http:'&&location.hostname=='localhost')window.G={song,get mus(){return mus},get ac(){return ac},get mine(){return mine},view,baked,put,team,setTree,petBox,openPet,petDue:()=>me.boxes++,me,net,slimes,aliens,solids,movers,RINGS,frame,keys,gain,mystery,lose,cam,goalAt,pick,shoot,get over(){return over},get ring(){return ring}};
+if(location.protocol=='http:'&&location.hostname=='localhost')window.G={openPets,petMenu,petSpeed,song,get mus(){return mus},get ac(){return ac},get mine(){return mine},view,baked,put,team,setTree,petBox,openPet,petDue:()=>me.boxes++,me,net,slimes,aliens,solids,movers,RINGS,frame,keys,gain,mystery,lose,cam,goalAt,pick,shoot,get over(){return over},get ring(){return ring}};
 }
 </script></body></html>
