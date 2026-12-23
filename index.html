@@ -401,7 +401,7 @@ const bm={};function bitMat(c){return bm[c]||(bm[c]=new T.MeshBasicMaterial({col
 const MUSIC=.3, SFX=.95; // volumes: music sits under the effects
 let ac,out,mus,sound=0,duckT=0;
 // one track per world, then the finale. The number evens out their loudness
-const TRACKS=[['yuletide-wins',1.03],['the-great-filter',.92],['ascension-of-the-void',.92],['ascension-of-the-void-v2',.98],['the-great-filter-v2',.93],['game-win',1.05]];
+const TRACKS=[['the-great-filter',.92],['ascension-of-the-void',.92],['the-great-filter-v2',.93],['ascension-of-the-void-v2',.98],['yuletide-wins',1.03],['game-win',1.05]];
 // each song is decoded whole and played through the same audio graph as the effects (Safari can go silent with an <audio> tag here).
 // only the current one stays decoded; the next one is downloaded early so the change is quick
 const song={i:-1,buf:null,src:null,g:null,at:0,t0:0,tag:null,busy:-1,files:{}};
