@@ -391,7 +391,7 @@ function view(){third=!third;$('view2').textContent=third?'Close view':'Far view
 function spawn(){me.x=rnd(-3,3);me.y=0;me.z=20+rnd(-1.5,1.5);me.vx=me.vy=me.vz=0;me.yaw=0;me.pitch=third?-.1:.05}
 /* ---------- controls ---------- */
 const keys={};let touchy=matchMedia('(pointer:coarse)').matches||(navigator.maxTouchPoints>1&&/Mac|iPad|iPhone/.test(navigator.userAgent));addEventListener('pointerdown',e=>{if(e.pointerType=='touch')touchy=true},true);let stick={x:0,y:0},stickId=null,lookId=null,lx=0,ly=0,moved=0,fire=false,locked=false;
-$('how').innerHTML=touchy?'<span>Left thumb: move. Right thumb: look around.</span><span>Tap a treat at the bottom to eat it. Tap a pet box to open it.</span><span>Jump twice for a double jump. Tap Walk to hop off your board for parkour.</span>':'<span>WASD or arrows: move. Mouse: look. Click: splat.</span><span>Space: jump (twice for a double jump). Shift: on or off your skateboard. V: view. P: pets. M: sound.</span><span>1 to 5: use your goodies. Click a pet box to open it.</span>';
+$('how').innerHTML=touchy?'<span>Left thumb: move. Right thumb: look around.</span><span>Tap a treat at the bottom to eat it. Tap a pet box to open it.</span><span>Jump twice for a double jump. Tap Walk to hop off your board for parkour.</span>':'<span>WASD: move. Mouse or arrow keys: look around. Click: splat.</span><span>Space: jump (twice for a double jump). Shift: on or off your skateboard. V: view. P: pets. M: sound.</span><span>1 to 5: use your goodies. Click a pet box to open it.</span>';
 const typing=e=>e.target.tagName=='INPUT';
 addEventListener('keydown',e=>{if(typing(e)||!playing)return;if(/^(Arrow|Space|Tab)/.test(e.code)&&!over)e.preventDefault();if(e.repeat)return;keys[e.code]=1;if(e.code=='Space')buf=.15;if(/^Shift/.test(e.code))skate();if(/^Digit[1-5]$/.test(e.code))pick(+e.code[5]-1);if(e.code=='KeyV')view();if(e.code=='KeyP')openPets();if(e.code=='Escape')$('petM').hidden=true;if(e.code=='KeyM')$('mute').click();if(e.code=='KeyF')fire=true});
 addEventListener('keyup',e=>{keys[e.code]=0;if(e.code=='KeyF')fire=false});
@@ -420,8 +420,10 @@ const PW=.32,PH=1.7;
 const hits=(s,x,y,z)=>x+PW>s.x-s.w/2&&x-PW<s.x+s.w/2&&z+PW>s.z-s.d/2&&z-PW<s.z+s.d/2&&y+PH>s.y&&y<s.y+s.h;
 const bump=(x,y,z)=>{for(const s of solids)if(hits(s,x,y,z))return s;return null};
 function moveMovers(){const t=Date.now()/1000;for(const m of movers){const v=Math.sin(t*6.2832/m.per+m.ph)*m.amp;for(const a of['x','y','z']){const n=m.o[a]+(a==m.ax?v:0),old=a=='y'?m.s.y+.5:m.s[a];m.d[a]=n-old;if(a=='y')m.s.y=n-.5;else m.s[a]=n}m.g.position.set(m.s.x,m.s.y+.5,m.s.z)}}
+/* arrow keys look around, easing in so small taps stay small */
+const turn={x:0,y:0};function arrowLook(dt){const x=(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0),y=(keys.ArrowDown?1:0)-(keys.ArrowUp?1:0),k=Math.min(1,dt*12);turn.x+=(x-turn.x)*k;turn.y+=(y-turn.y)*k;if(Math.abs(turn.x)+Math.abs(turn.y)>.01)look(turn.x*2.5*dt,turn.y*1.6*dt,1)}
 function walk(dt){
-  let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-stick.y,r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+stick.x;const l=Math.hypot(f,r);if(l>1){f/=l;r/=l}
+  let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-stick.y,r=(keys.KeyD?1:0)-(keys.KeyA?1:0)+stick.x;const l=Math.hypot(f,r);if(l>1){f/=l;r/=l}
   const sp=(me.board?SKATE:WALK)*Math.min(2.1,(me.speedT>0?1.45:1)*petSpeed()),s=Math.sin(me.yaw),c=Math.cos(me.yaw),wx=(-s*f+c*r)*sp,wz=(-c*f-s*r)*sp,a=(me.ground?(me.board?3.2:12):(me.board?2:5))*dt,k=Math.min(1,a);
   me.vx+=(wx-me.vx)*k;me.vz+=(wz-me.vz)*k;
   if(me.on){me.x+=me.on.d.x;me.z+=me.on.d.z;me.y=me.on.s.y+me.on.s.h+.001}
@@ -522,6 +524,7 @@ function quests(dt,t){
 let last=performance.now(),bob=0,mine=null,mineK=-1,camD=4.4,flip=0,lean=0,tipped=false,camY=null;
 function frame(now,test){const dt=Math.min(.05,(now-last)/1000);last=now;const t=Date.now()/1000%10000;moveMovers();
   if(playing&&!over){for(const k of['cakeT','mixT','inv_t','speedT','jumpT','shieldT'])if(me[k]>0)me[k]-=dt;cd-=dt;if(moodT>0&&(moodT-=dt)<=0)setMood(0);
+    arrowLook(dt);
     if(me.out>0){me.out-=dt;if(me.out<=0){me.out=0;me.lives=LIVES;me.inv_t=3;me.board=true;spawn();hud()}}
     else{const n=dt>.02?2:1;for(let i=0;i<n;i++){walk(dt/n);if(i==0)for(const m of movers)m.d.x=m.d.y=m.d.z=0}if(fire)shoot();quests(dt,t)}}
   if(net.host)brains(dt);stepShots(dt);sync(dt);drawFoes(dt,t);drawPeers(dt,t);pets(dt,t);for(const g of orn){if(g.pop<1){g.pop=Math.min(1,g.pop+dt*1.5);g.scale.setScalar(g.pop)}g.rotation.y=t*.5}if(playing){board(dt)}
