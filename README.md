@@ -6,6 +6,6 @@ Everyone who opens the same web address joins the same game, up to 16 players. D
 
 - Put it online, or push an update: `bash deploy.sh`
 - Run it locally: `python3 -m http.server`, then open http://localhost:8000
-- Easy numbers to change (lives, speed, jump) are at the top of the script in `index.html`. Search for `const MUSIC` for the volumes, and `const WORLDS` for the five worlds: colours, gravity and names.
+- Easy numbers to change (lives, speed, jump) are at the top of the script in `index.html`. Search for `const MUSIC` for the volumes, and `const WORLDS` for the worlds: colours, gravity, names, and `ch`, which picks the challenges in each one. `BOSS_HP` is how many cake slices the final boss takes.
 
 Music by matterlive. One track per world plus one for the end screen: search for `const TRACKS` to change which plays where.
