@@ -50,7 +50,7 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--gold);outline-o
 </style>
 <main id="menu"><div>
 <h1>The Four Christmas Team</h1>
-<p id="ver">Version 6.4</p>
+<p id="ver">Version 6.5</p>
 <div id="pgA"><h2>Who are you?</h2><div id="kids" role="group" aria-label="Who are you?"></div>
 <h2>Which game?</h2><div id="modes" role="group" aria-label="Which game?"><button aria-pressed="true"><b>Main quest</b>Bake cakes together and beat the alien king</button><button aria-pressed="false"><b>Battle</b>Free for all, or red against blue</button><button aria-pressed="false"><b>Race</b>6 tracks, 3 laps, one Grand Prix champion</button></div>
 <div id="row"><input id="nick" maxlength="12" aria-label="Your name" autocomplete="off"><button id="go" disabled>Loading…</button></div></div>
@@ -1134,7 +1134,7 @@ function padModel(x,z,col){const m=lam(col,col);m.emissiveIntensity=.25;const g=
 const padGlow=(p,on)=>{p.m.emissiveIntensity=on?1:.25;p.children[1].position.y=on?.07:.13};
 
 /* ---------- the team vault: hold the buttons for each other, then push the giant ingredient home ---------- */
-const VPATH=[[-36,-46.5],[-36,-31],[-12,12.5],[0,11.4]],VL=VPATH.slice(1).map((p,i)=>Math.hypot(p[0]-VPATH[i][0],p[1]-VPATH[i][1])),VT=VL.reduce((a,b)=>a+b);
+const VPATH=[[-36,-46.5],[-36,-31],[-12,15.5],[0,11.4]],VL=VPATH.slice(1).map((p,i)=>Math.hypot(p[0]-VPATH[i][0],p[1]-VPATH[i][1])),VT=VL.reduce((a,b)=>a+b);
 const gi={k:-1,ph:0,s:0,idle:0,hold:0};let giG=null,thief=null;
 const giKey=()=>(team.game%100000)*1000+team.total*10+world;
 function vaultAt(s){for(let i=0;i<VL.length;i++){if(s<=VL[i]||i==VL.length-1){const k=clamp(s/VL[i],0,1),a=VPATH[i],b=VPATH[i+1];return[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]}s-=VL[i]}}
@@ -1143,14 +1143,14 @@ function layVault(){const H=5,wall=(x,z,w,l)=>{box(x,0,z,w,H,l,W.col[0]);box(x,1
   for(let i=0;i<4;i++)box(-36,H,-49+i*4,10.4,.18,.3,W.plat[i],false);
   const gate=(z,c)=>{const g=prop(-36,0,z,[[B1,lam(c),0,2.5,0,4,5,.36],[B1,lam('#fff'),0,1.2,0,4.04,.4,.4],[B1,lam('#fff'),0,3.6,0,4.04,.4,.4],[ball,lam('#ffcf3f','#7a5200'),0,2.4,.2,.5,.5,.2]]);return{g,s:solid(-36,0,z,4,5,.5)}};
   vault={g:[gate(-36,W.plat[0]),gate(-43,W.plat[1])],pads:VPADS.map((p,i)=>padModel(p[0],p[1],i?'#5fd0ff':'#ffcf3f')),was:[]}}
-const setGate=(q,open)=>{q.s.y=open?-300:0;q.g.position.y+=((open?-5.1:0)-q.g.position.y)*.18;q.g.visible=q.g.position.y>-5};
+const inGate=(p,g)=>Math.abs(p.x-g.x)<2.6&&Math.abs(p.z-g.z)<1.1&&p.y<5,setGate=(q,open)=>{const g=q.g.position;if(!open&&q.s.y<-100&&(!me.out&&inGate(me,g)||[...net.ps.values()].some(p=>p.live&&same(p)&&inGate(p,g))))open=true;q.s.y=open?-300:0;q.g.position.y+=((open?-5.1:0)-q.g.position.y)*.18;q.g.visible=q.g.position.y>-5};
 const vaultL=label('Team vault: hold the button!','#ffcf3f',12);vaultL.position.set(-36,7,-36);vaultL.visible=false;scene.add(vaultL);
 const giPic=()=>{const i=INGS.findIndex((_,i)=>!inBowl(i));return i<0?0:i};
-function stepVault(dt,t){const on=questOn()&&!!vault&&!guarded();vaultL.visible=on&&gi.ph==0;if(giG)giG.visible=false;if(thief)thief.visible=false;if(!on)return;let msg='';if(gi.k!==giKey())Object.assign(gi,{k:giKey(),ph:0,s:0,idle:0,hold:0});
-  const C=crewNow(),press=VPADS.map(([x,z])=>C.some(p=>Math.hypot(p.x-x,p.z-z)<1.75&&p.y<2.6)),inside=me.z<-36.2&&me.z>-50&&Math.abs(me.x+36)<5&&me.y<5,near=Math.hypot(me.x+36,me.z+37)<19;
+function stepVault(dt,t){const on=questOn()&&!!vault&&!guarded();vaultL.visible=on&&gi.ph==0&&Math.hypot(me.x+36,me.z+37)>17;if(giG)giG.visible=false;if(thief)thief.visible=false;if(!on)return;let msg='';if(gi.k!==giKey())Object.assign(gi,{k:giKey(),ph:0,s:0,idle:0,hold:0});
+  const C=crewNow(),press=VPADS.map(([x,z])=>C.some(p=>Math.hypot(p.x-x,p.z-z)<1.75&&p.y<2.6)),inside=me.z<-37.2&&me.z>-50&&Math.abs(me.x+36)<5&&me.y<5,near=Math.hypot(me.x+36,me.z+37)<19;
   if(near&&alone()&&gi.ph==0){const i=!inside?0:press[1]?2:1;elf.want=VPADS[i];if(elf.here)press[i]=true}
   vault.pads.forEach((p,i)=>padGlow(p,press[i]));press.forEach((v,i)=>{if(v&&!vault.was[i]&&near)tone(500+i*150,.12,'triangle',.25);vault.was[i]=v});setGate(vault.g[0],gi.ph==1||press.some(v=>v));setGate(vault.g[1],gi.ph>0);
-  if(gi.ph==0&&near)msg=inside?'Stand on both blue buttons at once!':press[0]?'The gate is open! Somebody run inside!':'Stand on the yellow button to open the gate';
+  if(gi.ph==0&&near)msg=inside?alone()?'Stand on a blue button! Your elf will take the other one':'Stand on both blue buttons at once!':press[0]?alone()?'Your elf is holding the gate open! Run inside!':'The gate is open! Somebody run inside!':'Stand on the yellow button to open the gate';
   if(!giG){giG=new T.Group();giG.p=ingAny(2.7);giG.p.position.y=2.9;giG.add(giG.p);const m=new T.MeshBasicMaterial({color:'#ffcf3f'}),r=part(giG,new T.TorusGeometry(1,.06,6,40),m,0,.1,0,3.6);r.rotation.x=1.571;giG.r=m;giG.add(giG.l=label('Giant!','#ffcf3f',7));giG.l.position.y=6;scene.add(giG);
     thief=new T.Group();part(thief,ball,mat('#9fb8c9'),0,0,0,2.2,.5,2.2);part(thief,ball,mat('#e86bff','#5a1070'),0,.4,0,1,.9,1);part(thief,ball,grn,0,.7,0,.4);part(thief,cone,new T.MeshBasicMaterial({color:'#e86bff',transparent:true,opacity:.3,depthWrite:false}),0,-2.6,0,1.9,4.8,1.9);scene.add(thief)}
   if(gi.ph==2)return msg;const[x,z]=vaultAt(gi.s),push=C.filter(p=>Math.hypot(p.x-x,p.z-z)<4&&p.y<7),n=push.length,i=giPic();giG.visible=gi.ph==1||near;giG.position.set(x,0,z);giG.p.show(i);giG.p.rotation.y=Math.sin(t*.7)*.7+Math.atan2(me.x-x,me.z-z);giG.p.position.y=2.9+Math.abs(Math.sin(t*(n?6:2)))*.35;giG.p.rotation.z=n?Math.sin(t*6)*.12:0;giG.r.color.set(n>1?'#7be04a':n?'#ffcf3f':'#fff');
