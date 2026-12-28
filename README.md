@@ -1,4 +1,6 @@
-# The Four Christmas Team
+# Pickle Bonanza Cake Extravaganza
+
+By The Four Christmas Team.
 
 A 3D multiplayer Christmas game. One HTML file plus a `music` folder, no build step.
 
